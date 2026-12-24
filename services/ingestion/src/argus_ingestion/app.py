@@ -1,12 +1,40 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
+from argus_common.kafka import KafkaPublisher
+from argus_common.messaging import InMemoryBroker, Publisher
 from argus_ingestion.config import Settings
+from argus_ingestion.routes import router
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def _build_publisher(settings: Settings) -> Publisher:
+    if settings.broker == "memory":
+        return InMemoryBroker()
+    return KafkaPublisher(settings.kafka_bootstrap_servers, client_id=settings.service_name)
+
+
+def create_app(settings: Settings | None = None, *, publisher: Publisher | None = None) -> FastAPI:
     settings = settings or Settings()
-    app = FastAPI(title="Argus ingestion", version="0.1.0")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.publisher = publisher or _build_publisher(settings)
+        await app.state.publisher.start()
+        try:
+            yield
+        finally:
+            await app.state.publisher.stop()
+
+    app = FastAPI(
+        title="Argus Ingestion Gateway",
+        version="0.1.0",
+        description="Authenticated batch intake for metrics, logs and events.",
+        lifespan=lifespan,
+    )
     app.state.settings = settings
+    app.include_router(router)
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> dict[str, str]:
