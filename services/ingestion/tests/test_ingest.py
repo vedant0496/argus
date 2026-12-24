@@ -122,12 +122,25 @@ def test_returns_503_when_stream_is_unavailable(settings: Settings) -> None:
     app = create_app(settings, publisher=FailingPublisher())
     with TestClient(app, headers={"X-API-Key": API_KEY}) as test_client:
         response = test_client.post("/v1/metrics", json={"items": [metric()]})
+        exposition = test_client.get("/metrics/").text
 
     assert response.status_code == 503
     assert response.headers["Retry-After"] == "1"
+    assert 'argus_ingest_items_total{outcome="failed",signal="metrics"}' in exposition
 
 
 def test_requires_an_api_key(settings: Settings) -> None:
     with TestClient(create_app(settings)) as anonymous:
         response = anonymous.post("/v1/metrics", json={"items": [metric()]})
     assert response.status_code == 401
+
+
+def test_exposes_ingest_counters(client: TestClient) -> None:
+    client.post("/v1/metrics", json={"items": [metric(), metric(name="")]})
+
+    response = client.get("/metrics/")
+
+    assert response.status_code == 200
+    assert 'argus_ingest_items_total{outcome="accepted",signal="metrics"}' in response.text
+    assert 'argus_ingest_items_total{outcome="rejected",signal="metrics"}' in response.text
+    assert "argus_ingest_publish_seconds_bucket" in response.text

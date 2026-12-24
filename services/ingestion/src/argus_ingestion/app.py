@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from prometheus_client import make_asgi_app
 from redis.asyncio import Redis
 
 from argus_common.kafka import KafkaPublisher
@@ -55,6 +56,7 @@ def create_app(
     )
     app.state.settings = settings
     app.include_router(router)
+    app.mount("/metrics", make_asgi_app())
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
 
     @app.get("/healthz", include_in_schema=False)

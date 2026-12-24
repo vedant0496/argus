@@ -1,3 +1,4 @@
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated, Any
@@ -11,6 +12,7 @@ from argus_common.schemas import ArgusModel, Event, LogRecord, MetricPoint
 from argus_common.topics import Topic
 from argus_ingestion.auth import Principal, authenticate
 from argus_ingestion.ratelimit import retry_after_header
+from argus_ingestion.telemetry import ITEMS, PUBLISH_SECONDS
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/v1", tags=["ingest"])
@@ -85,6 +87,7 @@ async def _ingest(
 
     decision = await state.rate_limiter.acquire(principal.tenant_id, len(body.items))
     if not decision.allowed:
+        ITEMS.labels(signal.name, "throttled").inc(len(body.items))
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "Rate limit exceeded",
@@ -93,23 +96,30 @@ async def _ingest(
     response.headers["X-RateLimit-Remaining"] = str(int(decision.remaining))
 
     valid, errors, rejected = _validate(signal, principal.tenant_id, body.items)
+    ITEMS.labels(signal.name, "rejected").inc(rejected)
     if not valid:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             IngestResponse(accepted=0, rejected=rejected, errors=errors).model_dump(),
         )
 
+    started = time.perf_counter()
     try:
         await state.publisher.publish_batch(
             signal.topic, [(signal.partition_key(m), m) for m in valid]
         )
     except PublishError as exc:
+        ITEMS.labels(signal.name, "failed").inc(len(valid))
         log.warning("ingest.publish_failed", signal=signal.name, tenant=principal.tenant_id)
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "Stream unavailable, retry the batch",
             headers={"Retry-After": "1"},
         ) from exc
+    finally:
+        PUBLISH_SECONDS.labels(signal.name).observe(time.perf_counter() - started)
+
+    ITEMS.labels(signal.name, "accepted").inc(len(valid))
     return IngestResponse(accepted=len(valid), rejected=rejected, errors=errors)
 
 
