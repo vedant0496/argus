@@ -5,7 +5,7 @@ description = "Public query API and realtime feed for the dashboard"
 requires-python = ">=3.12"
 dependencies = [
     "argus-common",
-    "fastapi>=0.115",
+    "fastapi>=0.168.3",
     "uvicorn[standard]>=0.32",
 ]
 

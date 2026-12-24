@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Shared configuration, schemas and messaging primitives for Argus services"
 requires-python = ">=3.12"
 dependencies = [
-    "pydantic>=2.9",
+    "pydantic>=2.14.4",
     "pydantic-settings>=2.6",
     "structlog>=24.4",
 ]
