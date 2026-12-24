@@ -2,12 +2,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, ValidationError
 
 from argus_common.schemas import ArgusModel, Event, LogRecord, MetricPoint
 from argus_common.topics import Topic
 from argus_ingestion.auth import Principal, authenticate
+from argus_ingestion.ratelimit import retry_after_header
 
 router = APIRouter(prefix="/v1", tags=["ingest"])
 
@@ -66,13 +67,27 @@ def _validate(
 
 
 async def _ingest(
-    signal: Signal, body: IngestRequest, request: Request, principal: Principal
+    signal: Signal,
+    body: IngestRequest,
+    request: Request,
+    response: Response,
+    principal: Principal,
 ) -> IngestResponse:
-    max_batch_size = request.app.state.settings.max_batch_size
-    if len(body.items) > max_batch_size:
+    state = request.app.state
+    if len(body.items) > state.settings.max_batch_size:
         raise HTTPException(
-            status.HTTP_413_CONTENT_TOO_LARGE, f"Batch exceeds {max_batch_size} items"
+            status.HTTP_413_CONTENT_TOO_LARGE,
+            f"Batch exceeds {state.settings.max_batch_size} items",
         )
+
+    decision = await state.rate_limiter.acquire(principal.tenant_id, len(body.items))
+    if not decision.allowed:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Rate limit exceeded",
+            headers={"Retry-After": retry_after_header(decision)},
+        )
+    response.headers["X-RateLimit-Remaining"] = str(int(decision.remaining))
 
     valid, errors, rejected = _validate(signal, principal.tenant_id, body.items)
     if not valid:
@@ -81,9 +96,7 @@ async def _ingest(
             IngestResponse(accepted=0, rejected=rejected, errors=errors).model_dump(),
         )
 
-    await request.app.state.publisher.publish_batch(
-        signal.topic, [(signal.partition_key(m), m) for m in valid]
-    )
+    await state.publisher.publish_batch(signal.topic, [(signal.partition_key(m), m) for m in valid])
     return IngestResponse(accepted=len(valid), rejected=rejected, errors=errors)
 
 
@@ -94,26 +107,27 @@ _common: dict[str, Any] = {
         401: {"description": "Missing or invalid API key"},
         413: {"description": "Batch or body too large"},
         422: {"description": "No valid items in batch"},
+        429: {"description": "Tenant rate limit exceeded"},
     },
 }
 
 
 @router.post("/metrics", **_common)
 async def ingest_metrics(
-    body: IngestRequest, request: Request, principal: Authenticated
+    body: IngestRequest, request: Request, response: Response, principal: Authenticated
 ) -> IngestResponse:
-    return await _ingest(METRICS, body, request, principal)
+    return await _ingest(METRICS, body, request, response, principal)
 
 
 @router.post("/logs", **_common)
 async def ingest_logs(
-    body: IngestRequest, request: Request, principal: Authenticated
+    body: IngestRequest, request: Request, response: Response, principal: Authenticated
 ) -> IngestResponse:
-    return await _ingest(LOGS, body, request, principal)
+    return await _ingest(LOGS, body, request, response, principal)
 
 
 @router.post("/events", **_common)
 async def ingest_events(
-    body: IngestRequest, request: Request, principal: Authenticated
+    body: IngestRequest, request: Request, response: Response, principal: Authenticated
 ) -> IngestResponse:
-    return await _ingest(EVENTS, body, request, principal)
+    return await _ingest(EVENTS, body, request, response, principal)

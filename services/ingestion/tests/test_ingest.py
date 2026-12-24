@@ -8,6 +8,7 @@ from argus_common.messaging import InMemoryBroker
 from argus_common.topics import Topic
 from argus_ingestion.app import create_app
 from argus_ingestion.config import Settings
+from argus_ingestion.ratelimit import InMemoryTokenBucket
 
 from .conftest import API_KEY
 
@@ -96,6 +97,19 @@ def test_routes_logs_and_events_to_their_topics(client: TestClient, broker: InMe
     assert client.post("/v1/events", json={"items": [event]}).status_code == 202
     assert broker.messages(Topic.LOGS)[0].key == b"acme|checkout"
     assert broker.messages(Topic.EVENTS)[0].key == b"acme|checkout"
+
+
+def test_throttles_when_tenant_budget_is_spent(settings: Settings) -> None:
+    limiter = InMemoryTokenBucket(rate=0.001, capacity=3)
+    app = create_app(settings, publisher=InMemoryBroker(), rate_limiter=limiter)
+    with TestClient(app, headers={"X-API-Key": API_KEY}) as test_client:
+        first = test_client.post("/v1/metrics", json={"items": [metric()] * 3})
+        second = test_client.post("/v1/metrics", json={"items": [metric()]})
+
+    assert first.status_code == 202
+    assert first.headers["X-RateLimit-Remaining"] == "0"
+    assert second.status_code == 429
+    assert int(second.headers["Retry-After"]) >= 1
 
 
 def test_requires_an_api_key(settings: Settings) -> None:
