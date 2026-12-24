@@ -68,6 +68,12 @@ def _validate(
 async def _ingest(
     signal: Signal, body: IngestRequest, request: Request, principal: Principal
 ) -> IngestResponse:
+    max_batch_size = request.app.state.settings.max_batch_size
+    if len(body.items) > max_batch_size:
+        raise HTTPException(
+            status.HTTP_413_CONTENT_TOO_LARGE, f"Batch exceeds {max_batch_size} items"
+        )
+
     valid, errors, rejected = _validate(signal, principal.tenant_id, body.items)
     if not valid:
         raise HTTPException(
@@ -86,6 +92,7 @@ _common: dict[str, Any] = {
     "status_code": status.HTTP_202_ACCEPTED,
     "responses": {
         401: {"description": "Missing or invalid API key"},
+        413: {"description": "Batch or body too large"},
         422: {"description": "No valid items in batch"},
     },
 }

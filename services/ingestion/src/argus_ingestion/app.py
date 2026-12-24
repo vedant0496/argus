@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from argus_common.kafka import KafkaPublisher
 from argus_common.messaging import InMemoryBroker, Publisher
 from argus_ingestion.config import Settings
+from argus_ingestion.limits import BodySizeLimitMiddleware
 from argus_ingestion.routes import router
 
 
@@ -35,6 +36,7 @@ def create_app(settings: Settings | None = None, *, publisher: Publisher | None 
     )
     app.state.settings = settings
     app.include_router(router)
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> dict[str, str]:

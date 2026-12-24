@@ -1,4 +1,5 @@
 import json
+from collections.abc import Iterator
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -7,6 +8,8 @@ from argus_common.messaging import InMemoryBroker
 from argus_common.topics import Topic
 from argus_ingestion.app import create_app
 from argus_ingestion.config import Settings
+
+from .conftest import API_KEY
 
 
 def metric(value: float = 1.0, **overrides: Any) -> dict[str, Any]:
@@ -57,6 +60,26 @@ def test_rejects_batch_with_no_valid_items(client: TestClient, broker: InMemoryB
     assert response.status_code == 422
     assert response.json()["detail"]["rejected"] == 1
     assert broker.messages(Topic.METRICS) == []
+
+
+def test_rejects_batch_over_item_limit(client: TestClient) -> None:
+    response = client.post("/v1/metrics", json={"items": [metric()] * 101})
+    assert response.status_code == 413
+
+
+def test_rejects_body_over_byte_limit(settings: Settings) -> None:
+    small = settings.model_copy(update={"max_body_bytes": 1024})
+    body = json.dumps({"items": [metric()] * 20}).encode()
+
+    def chunked() -> Iterator[bytes]:
+        yield from (body[i : i + 256] for i in range(0, len(body), 256))
+
+    with TestClient(create_app(small), headers={"X-API-Key": API_KEY}) as test_client:
+        declared = test_client.post("/v1/metrics", content=body)
+        streamed = test_client.post("/v1/metrics", content=chunked())
+
+    assert declared.status_code == 413
+    assert streamed.status_code == 413
 
 
 def test_routes_logs_and_events_to_their_topics(client: TestClient, broker: InMemoryBroker) -> None:
