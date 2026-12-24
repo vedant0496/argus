@@ -1,9 +1,16 @@
 import asyncio
 from collections.abc import AsyncIterator, Callable
 
+import fakeredis
 import pytest
 
-from argus_ingestion.ratelimit import Decision, InMemoryTokenBucket, RateLimiter, retry_after_header
+from argus_ingestion.ratelimit import (
+    Decision,
+    InMemoryTokenBucket,
+    RateLimiter,
+    RedisTokenBucket,
+    retry_after_header,
+)
 
 RATE = 1_000.0
 CAPACITY = 10
@@ -11,12 +18,16 @@ CAPACITY = 10
 LimiterFactory = Callable[[float, int], RateLimiter]
 
 
-@pytest.fixture(params=["memory"])
+@pytest.fixture(params=["memory", "redis"])
 async def make_limiter(request: pytest.FixtureRequest) -> AsyncIterator[LimiterFactory]:
     created: list[RateLimiter] = []
 
     def factory(rate: float = RATE, capacity: int = CAPACITY) -> RateLimiter:
-        limiter = InMemoryTokenBucket(rate, capacity)
+        limiter: RateLimiter = (
+            InMemoryTokenBucket(rate, capacity)
+            if request.param == "memory"
+            else RedisTokenBucket(fakeredis.FakeAsyncRedis(), rate, capacity)
+        )
         created.append(limiter)
         return limiter
 
