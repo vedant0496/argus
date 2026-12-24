@@ -5,7 +5,7 @@ description = "Telemetry ingestion gateway: validates and publishes metrics, log
 requires-python = ">=3.12"
 dependencies = [
     "argus-common[kafka]",
-    "fastapi>=0.115",
+    "fastapi>=0.168.3",
     "prometheus-client>=0.21",
     "redis>=5.2",
     "uvicorn[standard]>=0.32",
