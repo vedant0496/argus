@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Telemetry ingestion gateway: validates and publishes metrics, logs and events to the stream"
 requires-python = ">=3.12"
 dependencies = [
-    "argus-common",
+    "argus-common[kafka]",
     "fastapi>=0.115",
     "prometheus-client>=0.21",
     "redis>=5.2",

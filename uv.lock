@@ -197,7 +197,7 @@ name = "argus-ingestion"
 version = "0.1.0"
 source = { editable = "services/ingestion" }
 dependencies = [
-    { name = "argus-common" },
+    { name = "argus-common", extra = ["kafka"] },
     { name = "fastapi" },
     { name = "prometheus-client" },
     { name = "redis" },
@@ -206,7 +206,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "argus-common", editable = "libs/common" },
+    { name = "argus-common", extras = ["kafka"], editable = "libs/common" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "prometheus-client", specifier = ">=0.21" },
     { name = "redis", specifier = ">=5.2" },
