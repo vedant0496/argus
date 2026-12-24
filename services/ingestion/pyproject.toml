@@ -11,6 +11,7 @@ dependencies = [
 
 [project.scripts]
 argus-ingestion = "argus_ingestion.__main__:main"
+argus-ingestion-keys = "argus_ingestion.keys:main"
 
 [tool.uv.sources]
 argus-common = { workspace = true }
