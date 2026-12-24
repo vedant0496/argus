@@ -8,7 +8,7 @@ dependencies = [
     "fastapi>=0.168.3",
     "prometheus-client>=0.21",
     "redis>=5.2",
-    "uvicorn[standard]>=0.32",
+    "uvicorn[standard]>=0.58.0",
 ]
 
 [project.scripts]
