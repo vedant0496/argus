@@ -5,11 +5,14 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, ValidationError
 
+from argus_common.kafka import PublishError
+from argus_common.logging import get_logger
 from argus_common.schemas import ArgusModel, Event, LogRecord, MetricPoint
 from argus_common.topics import Topic
 from argus_ingestion.auth import Principal, authenticate
 from argus_ingestion.ratelimit import retry_after_header
 
+log = get_logger(__name__)
 router = APIRouter(prefix="/v1", tags=["ingest"])
 
 MAX_REPORTED_ERRORS = 100
@@ -96,7 +99,17 @@ async def _ingest(
             IngestResponse(accepted=0, rejected=rejected, errors=errors).model_dump(),
         )
 
-    await state.publisher.publish_batch(signal.topic, [(signal.partition_key(m), m) for m in valid])
+    try:
+        await state.publisher.publish_batch(
+            signal.topic, [(signal.partition_key(m), m) for m in valid]
+        )
+    except PublishError as exc:
+        log.warning("ingest.publish_failed", signal=signal.name, tenant=principal.tenant_id)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Stream unavailable, retry the batch",
+            headers={"Retry-After": "1"},
+        ) from exc
     return IngestResponse(accepted=len(valid), rejected=rejected, errors=errors)
 
 
@@ -108,6 +121,7 @@ _common: dict[str, Any] = {
         413: {"description": "Batch or body too large"},
         422: {"description": "No valid items in batch"},
         429: {"description": "Tenant rate limit exceeded"},
+        503: {"description": "Stream unavailable"},
     },
 }
 

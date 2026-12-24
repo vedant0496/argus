@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from argus_common.kafka import PublishError
 from argus_common.messaging import InMemoryBroker
 from argus_common.topics import Topic
 from argus_ingestion.app import create_app
@@ -110,6 +111,20 @@ def test_throttles_when_tenant_budget_is_spent(settings: Settings) -> None:
     assert first.headers["X-RateLimit-Remaining"] == "0"
     assert second.status_code == 429
     assert int(second.headers["Retry-After"]) >= 1
+
+
+class FailingPublisher(InMemoryBroker):
+    async def publish_batch(self, topic: Topic, items: Any) -> int:
+        raise PublishError(acked=0, failed=1, cause=ConnectionError("down"))
+
+
+def test_returns_503_when_stream_is_unavailable(settings: Settings) -> None:
+    app = create_app(settings, publisher=FailingPublisher())
+    with TestClient(app, headers={"X-API-Key": API_KEY}) as test_client:
+        response = test_client.post("/v1/metrics", json={"items": [metric()]})
+
+    assert response.status_code == 503
+    assert response.headers["Retry-After"] == "1"
 
 
 def test_requires_an_api_key(settings: Settings) -> None:
