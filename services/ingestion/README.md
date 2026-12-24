@@ -76,4 +76,11 @@ ARGUS_LOAD_API_KEY=argus_... uv run --group loadtest locust \
   --headless -u 16 -r 16 -t 60s
 ```
 
-Baseline for one worker with the in-memory broker (laptop, 1,000-point batches, 16 users): **~119k points/s**, no failures, p50 93 ms, p99 360 ms. This measures the gateway itself (auth, rate limiting, validation, serialisation). The Kafka-backed number is still pending ([#6](https://github.com/vedant0496/argus/issues/6)).
+Baselines for a single uvicorn worker on a laptop (1,000-point batches, 16 users, `make infra` for Redpanda and Redis):
+
+| Broker | Rate limiter | Points/s | Failures | p50 / p99 |
+|---|---|---|---|---|
+| Redpanda (single node) | Redis | **~51.6k** | 0 | 300 / 420 ms |
+| in-memory | in-memory | ~119k | 0 | 93 / 360 ms |
+
+The target is 20k points/s per replica. With Kafka, publishing takes about half of each request (mean 160 ms per 1,000-point batch, from `argus_ingest_publish_seconds`), so it's the first place to look when optimising. The in-memory row measures the gateway's own work: auth, rate limiting, validation and serialisation.

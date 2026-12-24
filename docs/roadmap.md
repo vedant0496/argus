@@ -36,7 +36,7 @@ Argus is built in two-week sprints. Each sprint ends with a working, demoable in
 - [x] ARG-12: per-tenant token-bucket rate limiting in Redis (atomic Lua script)
 - [x] ARG-13: Kafka publisher (aiokafka, idempotent producer, zstd, keyed by series for ordering)
 - [x] ARG-14: Prometheus metrics: accepted / rejected / throttled, publish latency
-- [ ] ARG-15: Load test baseline (Locust), target ≥ 20k points/s per replica
+- [x] ARG-15: Load test baseline (Locust), target ≥ 20k points/s per replica (~51.6k measured)
 
 ## Sprint 2: Streaming anomaly detection
 
