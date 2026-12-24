@@ -5,7 +5,7 @@ description = "AI-powered incident intelligence for distributed systems"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "argus-common",
+    "argus-common[kafka]",
     "argus-ingestion",
     "argus-processor",
     "argus-incidents",

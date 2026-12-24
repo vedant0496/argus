@@ -95,7 +95,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "argus-api" },
-    { name = "argus-common" },
+    { name = "argus-common", extra = ["kafka"] },
     { name = "argus-incidents" },
     { name = "argus-ingestion" },
     { name = "argus-processor" },
@@ -116,7 +116,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "argus-api", editable = "services/api" },
-    { name = "argus-common", editable = "libs/common" },
+    { name = "argus-common", extras = ["kafka"], editable = "libs/common" },
     { name = "argus-incidents", editable = "services/incidents" },
     { name = "argus-ingestion", editable = "services/ingestion" },
     { name = "argus-processor", editable = "services/processor" },
