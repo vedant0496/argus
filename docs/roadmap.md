@@ -31,11 +31,11 @@ Argus is built in two-week sprints. Each sprint ends with a working, demoable in
 
 **Goal:** producers can push telemetry at high volume, safely.
 
-- [ ] ARG-10: `POST /v1/{metrics,logs,events}` batch endpoints (≤ 5k items, partial-failure reporting)
-- [ ] ARG-11: tenant API-key authentication (hashed keys, constant-time compare)
-- [ ] ARG-12: per-tenant token-bucket rate limiting in Redis (atomic Lua script)
-- [ ] ARG-13: Kafka publisher (aiokafka, idempotent producer, zstd, keyed by series for ordering)
-- [ ] ARG-14: Prometheus metrics: accepted / rejected / throttled, publish latency
+- [x] ARG-10: `POST /v1/{metrics,logs,events}` batch endpoints (≤ 5k items, partial-failure reporting)
+- [x] ARG-11: tenant API-key authentication (only sha256 digests stored)
+- [x] ARG-12: per-tenant token-bucket rate limiting in Redis (atomic Lua script)
+- [x] ARG-13: Kafka publisher (aiokafka, idempotent producer, zstd, keyed by series for ordering)
+- [x] ARG-14: Prometheus metrics: accepted / rejected / throttled, publish latency
 - [ ] ARG-15: Load test baseline (Locust), target ≥ 20k points/s per replica
 
 ## Sprint 2: Streaming anomaly detection
