@@ -174,7 +174,7 @@ kafka = [
 
 [package.metadata]
 requires-dist = [
-    { name = "aiokafka", extras = ["zstd"], marker = "extra == 'kafka'", specifier = ">=0.12" },
+    { name = "aiokafka", extras = ["zstd"], marker = "extra == 'kafka'", specifier = ">=0.15.0" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.6" },
     { name = "structlog", specifier = ">=24.4" },
