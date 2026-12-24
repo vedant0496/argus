@@ -11,7 +11,7 @@ dependencies = [
 
 [project.optional-dependencies]
 kafka = [
-    "aiokafka[zstd]>=0.12",
+    "aiokafka[zstd]>=0.15.0",
 ]
 
 [build-system]
