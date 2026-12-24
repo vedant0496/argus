@@ -59,6 +59,22 @@ def test_rejects_batch_with_no_valid_items(client: TestClient, broker: InMemoryB
     assert broker.messages(Topic.METRICS) == []
 
 
+def test_routes_logs_and_events_to_their_topics(client: TestClient, broker: InMemoryBroker) -> None:
+    resource = {"service": "checkout"}
+    log = {"timestamp": "2026-11-17T10:00:00Z", "body": "timeout", "resource": resource}
+    event = {
+        "timestamp": "2026-11-17T10:00:00Z",
+        "type": "deployment",
+        "title": "checkout v2.3.1",
+        "resource": resource,
+    }
+
+    assert client.post("/v1/logs", json={"items": [log]}).status_code == 202
+    assert client.post("/v1/events", json={"items": [event]}).status_code == 202
+    assert broker.messages(Topic.LOGS)[0].key == b"acme|checkout"
+    assert broker.messages(Topic.EVENTS)[0].key == b"acme|checkout"
+
+
 def test_requires_an_api_key(settings: Settings) -> None:
     with TestClient(create_app(settings)) as anonymous:
         response = anonymous.post("/v1/metrics", json={"items": [metric()]})

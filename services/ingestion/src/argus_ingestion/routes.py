@@ -5,7 +5,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, ValidationError
 
-from argus_common.schemas import ArgusModel, MetricPoint
+from argus_common.schemas import ArgusModel, Event, LogRecord, MetricPoint
 from argus_common.topics import Topic
 from argus_ingestion.auth import Principal, authenticate
 
@@ -23,6 +23,8 @@ class Signal:
 
 
 METRICS = Signal("metrics", MetricPoint, Topic.METRICS, lambda p: p.series_key)
+LOGS = Signal("logs", LogRecord, Topic.LOGS, lambda r: f"{r.tenant_id}|{r.resource.service}")
+EVENTS = Signal("events", Event, Topic.EVENTS, lambda e: f"{e.tenant_id}|{e.resource.service}")
 
 
 class IngestRequest(BaseModel):
@@ -94,3 +96,17 @@ async def ingest_metrics(
     body: IngestRequest, request: Request, principal: Authenticated
 ) -> IngestResponse:
     return await _ingest(METRICS, body, request, principal)
+
+
+@router.post("/logs", **_common)
+async def ingest_logs(
+    body: IngestRequest, request: Request, principal: Authenticated
+) -> IngestResponse:
+    return await _ingest(LOGS, body, request, principal)
+
+
+@router.post("/events", **_common)
+async def ingest_events(
+    body: IngestRequest, request: Request, principal: Authenticated
+) -> IngestResponse:
+    return await _ingest(EVENTS, body, request, principal)
