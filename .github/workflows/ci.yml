@@ -47,5 +47,12 @@ jobs:
           build-args: SERVICE=${{ matrix.service }}
           tags: argus-${{ matrix.service }}:${{ github.sha }}
           push: false
+          load: true
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+      - name: Smoke-test the image's dependencies
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          docker run --rm "argus-$SERVICE:${{ github.sha }}" \
+            python -c "import argus_${SERVICE//-/_}.__main__"

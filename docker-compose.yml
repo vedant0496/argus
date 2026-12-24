@@ -1,7 +1,10 @@
 name: argus
 
 x-service: &service
-  env_file: .env.example
+  env_file:
+    - path: .env.example
+    - path: .env
+      required: false
   environment: &service-env
     ARGUS_KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
     ARGUS_REDIS_URL: redis://redis:6379/0

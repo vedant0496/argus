@@ -5,7 +5,7 @@ description = "AI-powered incident intelligence for distributed systems"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "argus-common",
+    "argus-common[kafka]",
     "argus-ingestion",
     "argus-processor",
     "argus-incidents",
@@ -36,6 +36,10 @@ dev = [
     "mypy>=1.13",
     "pre-commit>=4.0",
     "httpx2>=2.16",
+    "fakeredis[lua]>=2.26",
+]
+loadtest = [
+    "locust>=2.32",
 ]
 
 [tool.ruff]

@@ -4,13 +4,16 @@ version = "0.1.0"
 description = "Telemetry ingestion gateway: validates and publishes metrics, logs and events to the stream"
 requires-python = ">=3.12"
 dependencies = [
-    "argus-common",
+    "argus-common[kafka]",
     "fastapi>=0.115",
+    "prometheus-client>=0.21",
+    "redis>=5.2",
     "uvicorn[standard]>=0.32",
 ]
 
 [project.scripts]
 argus-ingestion = "argus_ingestion.__main__:main"
+argus-ingestion-keys = "argus_ingestion.keys:main"
 
 [tool.uv.sources]
 argus-common = { workspace = true }
