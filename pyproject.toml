@@ -38,6 +38,9 @@ dev = [
     "httpx2>=2.16",
     "fakeredis[lua]>=2.26",
 ]
+loadtest = [
+    "locust>=2.32",
+]
 
 [tool.ruff]
 line-length = 100
